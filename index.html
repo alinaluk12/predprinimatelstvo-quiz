@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Своя игра — Предпринимательство</title>
+<style>
+:root{--bg:#101a3c;--panel:#172653;--panel2:#20366f;--gold:#ffdf36;--blue:#316bd6;--ink:#f7f8ff;--muted:#aab8df;--green:#25c58a;--red:#f16b79}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#243d7a 0,#111a3d 52%,#090f25 100%);font-family:Arial,Helvetica,sans-serif;color:var(--ink);min-height:100vh}
+header{padding:24px 18px 12px;text-align:center}h1{margin:0;color:var(--gold);font-size:clamp(25px,4vw,42px);letter-spacing:.5px}header p{margin:8px 0 0;color:var(--muted)}
+.wrap{max-width:1180px;margin:auto;padding:12px 18px 36px}
+.teams{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:12px 0 20px}
+.team{background:var(--panel);border:1px solid #40568e;border-radius:14px;padding:12px 16px;min-width:180px;text-align:center;cursor:pointer}
+.team.active{outline:3px solid var(--gold);background:#243a76}.team strong{display:block;font-size:17px}.score{font-size:27px;color:var(--gold);font-weight:800;margin-top:5px}
+.team small{color:var(--muted)}
+.board{display:grid;grid-template-columns:repeat(6,minmax(130px,1fr));gap:9px}
+.category{min-height:74px;background:#1f3b80;border:1px solid #5878c6;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 7px;font-size:clamp(13px,1.5vw,17px);font-weight:800;color:#ffe64a;text-transform:uppercase}
+.tile{min-height:72px;border:1px solid #3c558f;border-radius:10px;background:linear-gradient(145deg,#24498e,#173263);color:var(--gold);font-size:25px;font-weight:900;cursor:pointer;transition:.15s}
+.tile:hover:not(:disabled){transform:translateY(-2px);background:#3160b5}.tile:disabled{opacity:.22;cursor:default;text-decoration:line-through}
+.note{text-align:center;color:var(--muted);font-size:14px;margin:17px 0}
+.modal{position:fixed;inset:0;background:#050a1bdc;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
+.modal.show{display:flex}.box{width:min(720px,100%);background:linear-gradient(160deg,#20376f,#111d42);border:1px solid #5975b8;border-radius:20px;padding:clamp(20px,4vw,34px);box-shadow:0 20px 70px #0009}
+.meta{display:flex;justify-content:space-between;gap:12px;color:var(--gold);font-weight:800;font-size:14px}
+h2{font-size:clamp(21px,3vw,30px);line-height:1.3;margin:18px 0 22px}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.answer{border:1px solid #5a73ae;background:#1c3266;border-radius:12px;color:white;text-align:left;padding:15px;font-size:16px;line-height:1.35;cursor:pointer;min-height:70px}
+.answer:hover:not(:disabled){background:#2b4e96}.answer.correct{background:#126b52;border-color:#37dca5}.answer.wrong{background:#7a2c43;border-color:#ff8392}.answer:disabled{cursor:default}
+.feedback{font-weight:800;margin:15px 0 0;min-height:24px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+button.control{border:0;border-radius:10px;padding:12px 17px;font-weight:800;cursor:pointer;background:var(--gold);color:#1b2140}
+button.secondary{background:#344a7d;color:white}button:disabled{opacity:.4;cursor:not-allowed}
+.footer{text-align:center;color:#8395c7;font-size:12px;margin-top:26px}
+@media(max-width:850px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}.category{min-height:66px}.tile{min-height:60px}}
+@media(max-width:520px){.wrap{padding:8px}.board{gap:6px}.category{font-size:11px;padding:7px 4px;min-height:65px}.tile{font-size:20px;min-height:55px}.answers{grid-template-columns:1fr}.team{min-width:135px}.box{padding:20px}}
+</style>
+</head>
+<body>
+<header><h1>СВОЯ ИГРА: ПРЕДПРИНИМАТЕЛЬСТВО</h1><p>Выбирайте категорию и стоимость вопроса • 4 варианта ответа • 1 верный</p></header>
+<div class="wrap">
+<div class="teams" id="teams"></div>
+<div class="board" id="board"></div>
+<div class="note">Выберите команду, затем нажмите на стоимость вопроса. За верный ответ команда получает баллы.</div>
+<div style="text-align:center"><button class="control secondary" onclick="resetGame()">Начать заново</button></div>
+<div class="footer">Квиз по презентации «Тема 10. Предпринимательство»</div>
+</div>
+<div class="modal" id="modal">
+<div class="box">
+<div class="meta"><span id="category"></span><span id="points"></span></div>
+<h2 id="question"></h2>
+<div class="answers" id="answers"></div>
+<div class="feedback" id="feedback"></div>
+<div class="actions">
+<button class="control" id="award" onclick="awardPoints()" disabled>Засчитать ответ</button>
+<button class="control secondary" onclick="closeQuestion()">Вернуться к табло</button>
+</div>
+</div></div>
+<script>
+const data = [{"category": "Основы предпринимательства", "questions": [{"q": "Что такое предпринимательская деятельность согласно ГК РФ?", "a": ["Самостоятельная деятельность на свой риск для систематического получения прибыли", "Работа по найму с фиксированной зарплатой", "Добровольная помощь без получения дохода", "Любая покупка товаров для личного пользования"], "correct": 0, "points": 100}, {"q": "Какими кодексами, согласно презентации, регулируется предпринимательство?", "a": ["Уголовным, Семейным и Жилищным", "Гражданским, Налоговым и Трудовым", "Только Гражданским", "Только Налоговым"], "correct": 1, "points": 200}, {"q": "Что необходимо гражданину, чтобы заниматься предпринимательством в качестве ИП?", "a": ["Получить диплом о высшем образовании", "Нанять не менее двух работников", "Пройти государственную регистрацию", "Открыть магазин"], "correct": 2, "points": 300}, {"q": "К чему направлена предпринимательская деятельность по определению из презентации?", "a": ["К получению только фиксированной зарплаты", "К систематическому получению прибыли от использования имущества, продажи товаров, выполнения работ или оказания услуг", "К получению государственных наград", "К отказу от финансового риска"], "correct": 1, "points": 400}, {"q": "Что, согласно презентации, составляет основу социально ответственного бизнеса?", "a": ["Только личная выгода", "Только общественная польза", "Личная выгода и общественная польза", "Только рост числа сотрудников"], "correct": 2, "points": 500}]}, {"category": "Масштаб бизнеса", "questions": [{"q": "Какие организации и предприниматели относятся к малому бизнесу по классификации на слайде?", "a": ["Только крупные компании", "Компании и ИП с отметкой «Микропредприятие» или «Малое предприятие» в Едином реестре ФНС", "Только государственные организации", "Только самозанятые без регистрации"], "correct": 1, "points": 100}, {"q": "Какой годовой доход указан на слайде как предел для микропредприятия?", "a": ["До 30 млн рублей", "До 120 млн рублей", "До 500 млн рублей", "До 800 млн рублей"], "correct": 1, "points": 200}, {"q": "Сколько работников может быть в микропредприятии согласно презентации?", "a": ["Не более 5", "Не более 10", "Не более 15", "Не более 50"], "correct": 2, "points": 300}, {"q": "Какой годовой доход указан на слайде как предел для малого предприятия?", "a": ["Менее 120 млн рублей", "Менее 300 млн рублей", "Менее 800 млн рублей", "Менее 1,5 млрд рублей"], "correct": 2, "points": 400}, {"q": "Какое максимальное количество сотрудников указано для малого предприятия?", "a": ["15", "50", "100", "250"], "correct": 2, "points": 500}]}, {"category": "Качества предпринимателя", "questions": [{"q": "Какое качество относится к моральным качествам предпринимателя?", "a": ["Дальновидность", "Честность", "Умение делегировать", "Умение рисковать"], "correct": 1, "points": 100}, {"q": "Какое качество помогает предпринимателю продолжать работу после неудач?", "a": ["Настойчивость и вера в себя", "Склонность откладывать решения", "Избегание ответственности", "Отказ от обучения"], "correct": 0, "points": 200}, {"q": "Что означает адаптивность и гибкость в предпринимательстве?", "a": ["Работать только по старому плану", "Быстро реагировать на изменения рынка, законодательства и потребностей клиентов", "Избегать обратной связи", "Не менять цены ни при каких условиях"], "correct": 1, "points": 300}, {"q": "Что означает готовность к осознанному риску?", "a": ["Принимать решения наугад", "Вкладывать все средства без расчёта", "Принимать решения в неопределённости, понимая последствия и просчитывая варианты", "Полностью избегать любых проектов"], "correct": 2, "points": 400}, {"q": "Как называется способность видеть возможности и действовать, не дожидаясь указаний?", "a": ["Инициативность и проактивность", "Скромность", "Делегирование", "Выносливость"], "correct": 0, "points": 500}]}, {"category": "Предпринимательская культура", "questions": [{"q": "Что означает финансовое планирование и бюджетирование?", "a": ["Регулярное планирование доходов и расходов и контроль денежных потоков", "Покупку товаров без подсчёта расходов", "Отказ от ведения бюджета", "Увеличение числа кредитов"], "correct": 0, "points": 100}, {"q": "Какой принцип учёта выделен на слайде о предпринимательской культуре?", "a": ["«Доходы можно не записывать»", "«Без учета нет управления»", "«Числа не имеют значения»", "«Расходы всегда равны прибыли»"], "correct": 1, "points": 200}, {"q": "Какую долю дохода предлагается инвестировать в развитие на одном из слайдов с советами?", "a": ["Минимум 2%", "Минимум 5%", "Минимум 10%", "Минимум 50%"], "correct": 2, "points": 300}, {"q": "Что рекомендуется делать для поиска новых возможностей?", "a": ["Выделять время на просмотр профильных новостей, запись идей и размышление об их монетизации", "Полностью отказаться от изучения рынка", "Ждать, пока идеи предложат конкуренты", "Не анализировать потребности клиентов"], "correct": 0, "points": 400}, {"q": "Какой принцип указан в презентации как 20% усилий дают 80% результата?", "a": ["Правило 50/30/20", "Принцип Парето", "Правило 24 часов", "Принцип сложного процента"], "correct": 1, "points": 500}]}, {"category": "Работа или бизнес?", "questions": [{"q": "Кто такой наёмный работник в сравнительной таблице?", "a": ["Самостоятельный субъект хозяйствования", "Работник, состоящий с работодателем в трудовых отношениях", "Учредитель юридического лица", "Индивидуальный предприниматель"], "correct": 1, "points": 100}, {"q": "Какой документ является основой отношений между наёмным работником и работодателем?", "a": ["Договор поставки", "Договор аренды", "Трудовой договор", "Бизнес-план"], "correct": 2, "points": 200}, {"q": "Какой доход обычно получает наёмный работник согласно презентации?", "a": ["Прибыль от бизнеса", "Заработную плату: оклад и возможные премии", "Дивиденды от акций", "Выручку от продаж"], "correct": 1, "points": 300}, {"q": "Как в таблице сравнения охарактеризованы риски предпринимателя?", "a": ["Всегда отсутствуют", "Низкие и полностью покрываются работодателем", "Высокие: возможны убытки, банкротство и неоплата клиентами", "Такие же, как у наёмного работника"], "correct": 2, "points": 400}, {"q": "Кто самостоятельно организует уплату налогов и взносов за себя при предпринимательской деятельности?", "a": ["Клиент", "Наёмный работник", "Сам предприниматель", "Поставщик"], "correct": 2, "points": 500}]}, {"category": "Бизнес-тренды и социальный бизнес", "questions": [{"q": "Какая технология названа одной из основных составляющих новой реальности в предпринимательстве?", "a": ["Искусственный интеллект", "Телеграф", "Печатная машинка", "Аналоговое телевидение"], "correct": 0, "points": 100}, {"q": "Что такое шеринговая экономика?", "a": ["Экономика совместного потребления", "Продажа только новых товаров", "Государственное планирование", "Экономика без обмена"], "correct": 0, "points": 200}, {"q": "Что такое ресейл согласно презентации?", "a": ["Продажа новых товаров по полной цене", "Продажа проверенной подержанной продукции, пригодной для дальнейшего использования", "Аренда офисных помещений", "Реклама в социальных сетях"], "correct": 1, "points": 300}, {"q": "Что такое креативное предпринимательство?", "a": ["Бизнес, связанный только с банковскими услугами", "Бизнес в сфере культуры и искусства, требующий творческих навыков и гибкости", "Торговля исключительно продуктами питания", "Любая работа по найму"], "correct": 1, "points": 400}, {"q": "Что такое социальное предпринимательство?", "a": ["Бизнес, направленный на решение социальных, культурных или экологических проблем", "Деятельность исключительно ради личного потребления", "Любая государственная служба", "Бизнес без товаров, услуг и клиентов"], "correct": 0, "points": 500}]}];
+let scores=[0,0],active=0,used=new Set(),current=null,chosen=null;
+function renderTeams(){
+ const el=document.getElementById('teams');el.innerHTML='';
+ ['Команда 1','Команда 2'].forEach((name,i)=>{
+  const d=document.createElement('div');d.className='team'+(active===i?' active':'');
+  d.innerHTML=`<strong>${name}</strong><div class="score">${scores[i]}</div><small>${active===i?'Ход этой команды':'Нажмите, чтобы выбрать'}</small>`;
+  d.onclick=()=>{active=i;renderTeams()};el.appendChild(d);
+ });
+}
+function renderBoard(){
+ const b=document.getElementById('board');b.innerHTML='';
+ data.forEach((cat,ci)=>{
+  const h=document.createElement('div');h.className='category';h.textContent=cat.category;b.appendChild(h);
+ });
+ for(let qi=0;qi<5;qi++)data.forEach((cat,ci)=>{
+  const key=ci+'-'+qi,btn=document.createElement('button');btn.className='tile';btn.textContent=(qi+1)*100;btn.disabled=used.has(key);btn.onclick=()=>openQuestion(ci,qi);b.appendChild(btn);
+ });
+}
+function openQuestion(ci,qi){
+ const key=ci+'-'+qi;if(used.has(key))return;
+ current={ci,qi,key,...data[ci].questions[qi]};chosen=null;
+ document.getElementById('category').textContent=data[ci].category;
+ document.getElementById('points').textContent=current.points+' БАЛЛОВ';
+ document.getElementById('question').textContent=current.q;
+ document.getElementById('feedback').textContent='';
+ document.getElementById('award').disabled=true;
+ const ans=document.getElementById('answers');ans.innerHTML='';
+ current.a.forEach((txt,i)=>{
+  const btn=document.createElement('button');btn.className='answer';btn.textContent=String.fromCharCode(65+i)+') '+txt;
+  btn.onclick=()=>selectAnswer(i);ans.appendChild(btn);
+ });
+ document.getElementById('modal').classList.add('show');
+}
+function selectAnswer(i){
+ if(chosen!==null)return;chosen=i;
+ const buttons=[...document.querySelectorAll('.answer')];
+ buttons.forEach((b,k)=>{b.disabled=true;if(k===current.correct)b.classList.add('correct');else if(k===i)b.classList.add('wrong')});
+ const ok=i===current.correct;
+ document.getElementById('feedback').textContent=ok?'Верно! Можно засчитать баллы команде.':'Неверно. Правильный ответ: '+current.a[current.correct];
+ document.getElementById('feedback').style.color=ok?'#4ce0ad':'#ff9aaa';
+ document.getElementById('award').disabled=!ok;
+}
+function awardPoints(){
+ if(chosen!==current.correct)return;
+ scores[active]+=current.points;used.add(current.key);renderTeams();renderBoard();closeQuestion();
+}
+function closeQuestion(){
+ if(current&&chosen!==null)used.add(current.key);
+ document.getElementById('modal').classList.remove('show');current=null;chosen=null;renderBoard();
+}
+function resetGame(){if(!confirm('Сбросить все очки и открыть все вопросы заново?'))return;scores=[0,0];active=0;used.clear();renderTeams();renderBoard();}
+renderTeams();renderBoard();
+</script>
+</body></html>
